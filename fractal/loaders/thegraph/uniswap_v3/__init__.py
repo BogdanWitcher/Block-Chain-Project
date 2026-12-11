@@ -8,6 +8,7 @@ from fractal.loaders.thegraph.uniswap_v3.uniswap_v3_pool import (
     UniswapV3EthereumPoolDayDataLoader,
     UniswapV3EthereumPoolHourDataLoader,
     UniswapV3EthereumPoolMinuteDataLoader,
+    UniswapV3EthereumNativePoolHourDataLoader,
 )
 from fractal.loaders.thegraph.uniswap_v3.uniswap_v3_spot_prices import (
     UniswapV3ArbitrumPricesLoader,
@@ -25,5 +26,6 @@ __all__ = [
     "UniswapV3EthereumPoolDayDataLoader",
     "UniswapV3EthereumPoolHourDataLoader",
     "UniswapV3EthereumPoolMinuteDataLoader",
-    "UniswapV3EthereumPricesLoader"
+    "UniswapV3EthereumPricesLoader",
+    "UniswapV3EthereumNativePoolHourDataLoader",
 ]

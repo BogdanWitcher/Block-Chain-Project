@@ -353,3 +353,11 @@ class _UniswapV3PoolHourBase(_UniswapV3PoolBase):
 
 class UniswapV3BasePoolHourDataLoader(_UniswapV3PoolHourBase, BaseUniswapV3Loader):
     """Native hourly pool snapshots for a Uniswap V3 pool on Base."""
+
+
+class UniswapV3EthereumNativePoolHourDataLoader(
+    _UniswapV3PoolHourBase,
+    EthereumUniswapV3Loader,
+):
+    """Native hourly pool snapshots for Ethereum Mainnet."""
+

@@ -27,9 +27,9 @@ from urllib3.util import Retry
 
 @dataclass
 class HttpConfig:
-    timeout: float = 15.0
+    timeout: float = 60.0
     max_retries: int = 5
-    backoff_factor: float = 0.5
+    backoff_factor: float = 1.0
     status_forcelist: tuple = (408, 425, 429, 500, 502, 503, 504)
 
 

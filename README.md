@@ -1,239 +1,318 @@
-# Fractal
+# Tau-Reset Liquidity Management
 
-[![CI](https://github.com/Logarithm-Labs/fractal-defi/actions/workflows/ci.yml/badge.svg)](https://github.com/Logarithm-Labs/fractal-defi/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/gh/Logarithm-Labs/fractal-defi/branch/main/graph/badge.svg)](https://codecov.io/gh/Logarithm-Labs/fractal-defi)
-[![PyPI version](https://img.shields.io/pypi/v/fractal-defi.svg)](https://pypi.org/project/fractal-defi/)
-[![Python Versions](https://img.shields.io/pypi/pyversions/fractal-defi.svg)](https://pypi.org/project/fractal-defi/)
-[![License: BSD 3-Clause](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
-[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.20049904-blue?logo=zenodo&logoColor=white)](https://doi.org/10.5281/zenodo.20049904)
-[![Downloads](https://pepy.tech/badge/fractal-defi)](https://pepy.tech/project/fractal-defi)
-[![Downloads](https://pepy.tech/badge/fractal-defi/month)](https://pepy.tech/project/fractal-defi)
+### Адаптивное управление концентрированной ликвидностью в Uniswap V3
 
-**Fractal** — open-source Python research library for DeFi strategies.
-Compose protocol-agnostic entities (lending, perps, DEX and LP) into
-typed strategies; backtest, simulate, track experiments.
+**Авторы:** Кушнаренко Богдан, Яна Курченко
 
-## Why Fractal
+## О проекте
 
-Most DeFi backtesters are product-shaped: pick a protocol, run a
-strategy, get a P&L curve. Fractal is library-shaped — small primitives
-with a big composition surface. You write a strategy once against the
-generic `BasePerpEntity` / `BaseLendingEntity` / `BasePoolEntity` /
-`BaseSpotEntity` contracts and swap concrete implementations
-(Hyperliquid, Aave, Uniswap V3, GMX, your own) without touching the
-strategy code.
+Данный проект посвящён исследованию и разработке стратегий управления концентрированной ликвидностью в протоколе Uniswap V3.
 
-## Features
+В Uniswap V3 поставщик ликвидности (Liquidity Provider, LP) самостоятельно задаёт ценовой диапазон, в котором размещается его капитал. Пока рыночная цена находится внутри выбранного диапазона, позиция участвует в торговле и получает комиссии. Если цена выходит за его пределы, позиция становится неактивной и перестаёт приносить комиссионный доход.
 
-- **Protocol-agnostic entities.** Concrete implementations for Aave V3
-  lending (with opt-in partial liquidation and a reserve supply cap),
-  Morpho Blue borrowing and supply, Pendle PT, Boros yield units,
-  Hyperliquid perps, Uniswap V2/V3 LP and spot, Lido stETH, plus
-  generic `Simple*` building blocks. Each entity is a typed state
-  machine with `update_state` for accruals and protocol-correct
-  `action_*` methods.
-- **Composable strategies.** Register any number of entities under
-  named slots, return `ActionToTake` from a single `predict()` hook,
-  get a typed `StrategyResult` with metrics, per-trade execution
-  records and a flat DataFrame; moving-block bootstrap confidence
-  intervals for the metrics.
-- **Exact LP fee replication.** Uniswap V3 fees accrue per leg from
-  the pool's `feeGrowthGlobal` counters, validated 1:1 against real
-  on-chain positions.
-- **Live + synthetic data.** Loaders for Binance public REST,
-  Hyperliquid info API, Aave V3 GraphQL, GMX, TheGraph (Uniswap V2/V3,
-  Lido), Morpho Blue, Pendle, Boros, DefiLlama, FRED, Etherscan and
-  generic on-chain logs (per-network gas history, Morpho oracle
-  prices, Uniswap V3 swaps), plus log-normal GBM and bootstrap
-  simulators for offline stress tests.
-- **Experiment tracking.** `DefaultPipeline` runs your strategy across
-  a parameter grid, logs metrics + artifacts per run via MLflow, and
-  supports sliding-window scenarios for stability analysis.
-- **Type-safe and dev-friendly.** `BaseStrategy[Params]` generic +
-  dataclass coercion, atomic per-action validation, delegate-resolved
-  action arguments, deterministic replay.
-- **Battle-tested.** 2000+ unit / invariant / real-data / integration
-  tests, plus a Docker-based end-to-end MLflow harness in
-  `tests/mlflow_tests/`.
+Основная проблема заключается в поиске баланса между получением торговых комиссий и расходами на поддержание ликвидной позиции. Частая перебалансировка увеличивает затраты на газ, обмен активов и проскальзывание, тогда как слишком редкое обновление диапазона может приводить к длительному простою ликвидности.
 
-## Structure
+Цель проекта — реализовать и протестировать адаптивную стратегию управления ликвидностью **Adaptive**, основанную на исходном подходе Tau-Reset.
 
-```
-fractal/
-├── core/
-│   ├── base/           # Entity / Strategy / Observation contracts
-│   ├── entities/       # Aave, Morpho, Pendle PT, Boros, Hyperliquid, Uniswap V2/V3, stETH, simple/*
-│   └── pipeline.py     # MLflow grid-search pipelines
-├── loaders/            # Binance / Hyperliquid / Aave / GMX / TheGraph / Morpho / Pendle / Boros /
-│                       # DefiLlama / FRED / Etherscan / onchain / sims
-└── strategies/         # basis, τ-reset and fixed-range LP, Pendle PT carry, Morpho supply
-examples/               # quick_start, basis, tau_reset, pendle_pt_backtests, morpho_supply, ...
-docs/                   # Sphinx site (make html)
-tests/
-├── core/               # offline unit + invariant + e2e synthetic
-├── loaders/            # real-API loader tests
-└── mlflow_tests/       # Docker MLflow + end-to-end pipeline scripts
-```
+## Цели исследования
 
-## Install
+В рамках проекта решаются следующие задачи:
 
-```bash
-pip install fractal-defi
-```
+- Реализация базовой стратегии Tau-Reset.
+- Разработка адаптивной стратегии на основе исторической реализованной волатильности.
+- Подготовка исторических данных Uniswap V3 для тестирования.
+- Проведение исторического тестирования стратегий.
+- Сравнение результатов с исходной стратегией Tau-Reset и портфелем Buy & Hold.
+- Учёт комиссий, проскальзывания и расходов на перебалансировку.
+- Оценка доходности и рисков с помощью финансовых метрик.
 
-Or from source (latest unreleased ``dev`` branch):
+## Исследуемый рынок и данные
 
-```bash
-git clone https://github.com/Logarithm-Labs/fractal-defi.git
-cd fractal-defi
-pip install .
-```
+В эксперименте рассматривается пул ETH/USDC в сети Ethereum Mainnet.
 
-Requires Python 3.10–3.13.
-
-Contributors and anyone running the test suite want the editable
-install with the dev extras (pulls in pytest, pylint, ruff,
-pre-commit, sphinx). See [`CONTRIBUTING.md`](CONTRIBUTING.md):
-
-```bash
-pip install -e ".[dev]"
-pre-commit install
-```
-
-## Quick start
-
-A passive Aave-style lender accruing 5% APY for a year, no network or
-MLflow needed. After installing, write the file below as
-`quick_start.py` and run it:
-
-```python
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
-from typing import List
-
-from fractal.core.base import (Action, ActionToTake, BaseStrategy,
-                               BaseStrategyParams, NamedEntity, Observation)
-from fractal.core.entities import SimpleLendingEntity, SimpleLendingGlobalState
-
-
-@dataclass
-class LendingParams(BaseStrategyParams):
-    INITIAL_BALANCE: float = 10_000.0
-    LENDING_APY: float = 0.05
-
-
-class PassiveLender(BaseStrategy[LendingParams]):
-    def set_up(self) -> None:
-        self.register_entity(NamedEntity("LENDING", SimpleLendingEntity()))
-        self._funded = False
-
-    def predict(self) -> List[ActionToTake]:
-        if self._funded:
-            return []
-        self._funded = True
-        return [ActionToTake("LENDING", Action(
-            "deposit", {"amount_in_notional": self._params.INITIAL_BALANCE},
-        ))]
-
-
-hours = 365 * 24
-start = datetime(2024, 1, 1, tzinfo=UTC)
-observations = [
-    Observation(timestamp=start + timedelta(hours=i), states={
-        "LENDING": SimpleLendingGlobalState(
-            collateral_price=1.0, debt_price=1.0,
-            lending_rate=0.05 / hours, borrowing_rate=0.0,
-        ),
-    })
-    for i in range(hours + 1)
-]
-
-result = PassiveLender(params=LendingParams()).run(observations)
-print(result.get_default_metrics())
-```
-
-```
-StrategyMetrics(accumulated_return=0.05127, apy=0.05127, sharpe=0.0, max_drawdown=0.0)
-```
-
-The same script lives at [`examples/quick_start/quick_start.py`](examples/quick_start/quick_start.py)
-in the repo, alongside [`quick_start.ipynb`](examples/quick_start/quick_start.ipynb)
-— a notebook that walks the same example then layers on a Uniswap V2
-LP entity-as-model demo (with an IL chart) and a real-data ETH/USDC V2
-hold-and-fees backtest. The repo also ships heavier examples covering
-basis trading, LP rebalancing, agentic trading and a toy hodler — see
-below.
-
-## Examples
-
-| Path | What it shows |
+| Параметр | Значение |
 |---|---|
-| [`examples/quick_start/`](examples/quick_start/) | Hello-Fractal + Uniswap V2 IL demo + real-data V2 backtest (script + notebook) |
-| [`examples/holder/`](examples/holder/) | Toy spot HODL with simple buy / sell triggers |
-| [`examples/basis/`](examples/basis/) | Hyperliquid basis trade — perp short hedged against spot long |
-| [`examples/tau_reset/`](examples/tau_reset/) | Active Uniswap V3 LP with τ-reset rebalancing |
-| [`examples/agentic_trader/`](examples/agentic_trader/) | LLM-driven trading agent over historical klines |
-| [`examples/ml_funding_rate_forecasting/`](examples/ml_funding_rate_forecasting/) | ML pipeline: forecasting Binance funding rates with feature engineering + CatBoost |
-| [`examples/pendle_pt_backtests/`](examples/pendle_pt_backtests/) | Pendle PT looping on Morpho Blue and PT carry hedged with a perp (+ Boros funding lock) on real data |
-| [`examples/susde_pt_carry/`](examples/susde_pt_carry/) | sUSDe PT leveraged loans with and without a Boros yield-unit overlay on eight markets; MLflow grid and an analysis notebook |
-| [`examples/dex_replication_backtest/`](examples/dex_replication_backtest/) | Replicate real Uniswap V3 LP positions on Base 1:1 and validate backtested fees against on-chain accounting |
-| [`examples/morpho_supply/`](examples/morpho_supply/) | Morpho Blue supply: single-position rotation and multi-market allocation on live hourly data, plus a replication of Baude et al. (arXiv:2608.24206) |
+| Сеть | Ethereum Mainnet |
+| Протокол | Uniswap V3 |
+| Торговая пара | ETH/USDC |
+| Комиссия пула | 0.30% |
+| Частота данных | 1 час |
+| Источник данных пула | The Graph |
+| Источник рыночной цены | Binance |
+| Начальный капитал | 1 000 000 USD |
 
-After cloning the repo and installing the package, run an example
-directly:
+Адрес пула:
+
+```text
+0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8
+```
+
+Основной тестовый период:
+
+**1 мая 2025 года — 1 июня 2025 года (UTC).**
+
+После подготовки данных получено 742 почасовых наблюдения. В ожидаемой последовательности отсутствуют три часовые отметки. Все сравниваемые стратегии используют одинаковый набор наблюдений.
+
+## Реализованные стратегии
+
+### 1. Tau-Reset Baseline
+
+Базовая стратегия использует исходную реализацию Tau-Reset с широким ценовым диапазоном.
+
+| Параметр | Значение |
+|---|---:|
+| Tau | 90 |
+| Tick spacing | 60 |
+| Начальный капитал | 1 000 000 USD |
+
+В ходе майского эксперимента позиция была открыта один раз и не требовала последующих перебалансировок.
+
+### 2. Adaptive
+
+Adaptive — разработанная в рамках проекта модификация, которая определяет ширину ценового диапазона на основе исторической волатильности.
+
+Часовая логарифмическая доходность:
+
+\[
+r_t=\ln\left(\frac{P_t}{P_{t-1}}\right)
+\]
+
+Волатильность рассчитывается по последним 24 корректным часовым доходностям:
+
+\[
+\sigma_t=\operatorname{Std}(r_{t-23},\ldots,r_t)
+\]
+
+Полуширина диапазона:
+
+\[
+h_t=\operatorname{clip}
+\left(2\sigma_t\sqrt{48},\,0.02,\,0.15\right)
+\]
+
+Границы диапазона:
+
+\[
+P_t^-=P_te^{-h_t},
+\qquad
+P_t^+=P_te^{h_t}
+\]
+
+Начальная полуширина диапазона составляет 0.06.
+
+**Правило перебалансировки:** позиция закрывается и открывается заново только при выходе рыночной цены за границы активного диапазона.
+
+В отличие от периодических подходов, Adaptive не использует безусловный сброс по таймеру или отдельный порог отклонения цены от центра диапазона.
+
+### 3. Buy & Hold 50/50
+
+Рыночный ориентир, состоящий из:
+
+- 50% ETH;
+- 50% USDC.
+
+После первоначального распределения капитал не перебалансируется. Данный портфель используется для сравнения с LP-стратегиями, а не как отдельная стратегия предоставления ликвидности.
+
+## Модель транзакционных издержек
+
+В симуляции используются следующие предположения:
+
+| Тип расходов | Значение |
+|---|---:|
+| Комиссия пула | 0.30% |
+| Проскальзывание | 0.10% |
+| Открытие позиции (mint) | 10 USD |
+| Закрытие позиции (burn) | 10 USD |
+| Сбор комиссий (collect) | 5 USD |
+
+Расходы на исполнение непосредственно уменьшают стоимость портфеля. Полученные комиссии LP учитываются в его стоимости.
+
+Impermanent loss рассматривается как альтернативная стоимость предоставления ликвидности относительно удержания исходных активов и отдельно из стоимости портфеля не вычитается.
+
+## Результаты тестирования
+
+Результаты эксперимента за май 2025 года:
+
+| Метрика | Buy & Hold 50/50 | Tau-Reset | Adaptive |
+|---|---:|---:|---:|
+| Начальный капитал | $1 000 000 | $1 000 000 | $1 000 000 |
+| Финальный капитал | $1 203 235 | $1 153 852 | $1 188 741 |
+| Net PnL | $203 235 | $153 852 | $188 741 |
+| Доходность | 20.32% | 15.39% | 18.87% |
+| Annualized return | 784.52% | 439.85% | 666.83% |
+| Sharpe ratio | 5.31 | 8.44 | 6.44 |
+| Maximum drawdown | -7.50% | -2.75% | -4.88% |
+| Количество наблюдений | 742 | 742 | 742 |
+
+### Основные выводы
+
+- Adaptive превзошла Tau-Reset по доходности на 3.49 процентного пункта.
+- Разница в итоговой стоимости портфелей составила около 34 889 USD.
+- Buy & Hold обеспечил максимальную доходность на исследуемом интервале.
+- Tau-Reset показал минимальную максимальную просадку и наибольший коэффициент Sharpe.
+
+Таким образом, адаптивное управление диапазоном улучшило результат относительно исходной LP-модели на выбранном интервале, однако не превзошло стратегию удержания активов.
+
+Годовая доходность рассчитана механической экстраполяцией результата одного месяца и не является прогнозом.
+
+## Графики
+
+В ходе тестирования формируются следующие графики:
+
+**Динамика стоимости портфелей**
+
+![Динамика стоимости портфелей](results/plots/equity_curves.png)
+
+**Просадки стратегий**
+
+![Просадки стратегий](results/plots/drawdowns.png)
+
+**Динамика цены ETH/USD**
+
+![Динамика цены ETH/USD](results/plots/eth_price.png)
+
+## Структура проекта
+
+Основные компоненты проекта:
+
+```text
+fractal-defi/
+│
+├── data/
+│   ├── eth_usdc_prepared.csv
+│   └── ...
+│
+├── results/
+│   ├── benchmark_comparison_metrics.csv
+│   ├── benchmark_comparison_equity.csv
+│   ├── benchmark_comparison_drawdowns.csv
+│   ├── benchmark_comparison_config.json
+│   │
+│   └── plots/
+│       ├── equity_curves.png
+│       ├── drawdowns.png
+│       └── eth_price.png
+│
+├── fractal/
+│   └── loaders/
+│       └── thegraph/
+│           └── uniswap_v3/
+│
+├── prepare_data.py
+├── run_benchmark_comparison.py
+├── ...
+└── README.md
+```
+
+Структура показывает основные компоненты исследования. В репозитории также могут находиться дополнительные скрипты, конфигурации и модули фреймворка.
+
+## Установка и запуск
+
+Проект разработан на Python с использованием исследовательского фреймворка `fractal-defi`.
+
+### 1. Клонирование репозитория
 
 ```bash
-python examples/quick_start/quick_start.py
-python examples/basis/backtest.py
-python examples/tau_reset/backtest.py
-python examples/pendle_pt_backtests/leveraged_pt_backtest.py
+git clone <ССЫЛКА_НА_ВАШ_РЕПОЗИТОРИЙ>
+cd fractal-defi
 ```
 
-The grid-search variants (`examples/<name>/grid.py`) log results to
-MLflow. The repo ships a self-contained Docker MLflow stack — bring it
-up, point your shell at it, run the grid:
+### 2. Создание виртуального окружения
 
-```bash
-bash tests/mlflow_tests/scripts/start_mlflow.sh   # MLflow on :5500
-export MLFLOW_URI=http://localhost:5500
-python examples/basis/grid.py
+Для Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
 ```
 
-## Documentation
+### 3. Установка зависимостей
 
-- [`ARCHITECTURE.md`](ARCHITECTURE.md) — entity-as-state-machine
-  semantics, the `InternalState` / `GlobalState` split,
-  delegate-resolved actions, notional accounting, pipeline internals.
-- [`CHANGELOG.md`](CHANGELOG.md) — release notes.
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, branching, the
-  testing pyramid, the pre-commit / CI pipeline. Required reading
-  before opening a PR.
-- Sphinx API reference can be built locally from the repo
-  (`make docs`); a hosted version is on the project's docs site.
+Если в репозитории используется `requirements.txt`:
 
-## Citation
-
-If you use Fractal in academic work, please cite it. Citation
-metadata lives in [`CITATION.cff`](CITATION.cff) — GitHub renders a
-"Cite this repository" button on the repo page that exports BibTeX
-and APA forms automatically.
-
-BibTeX:
-
-```bibtex
-@software{fractal_defi,
-  author    = {Krestenko, Anatoly and {the Fractal contributors}},
-  title     = {Fractal: A Python Research Library for {DeFi} Strategies},
-  version   = {1.4.0},
-  year      = {2026},
-  doi       = {10.5281/zenodo.20049904},
-  url       = {https://doi.org/10.5281/zenodo.20049904},
-  license   = {BSD-3-Clause}
-}
+```powershell
+pip install -r requirements.txt
 ```
 
-## License
+### 4. Подготовка данных
 
-BSD 3-Clause. See [`LICENSE`](LICENSE).
+```powershell
+python prepare_data.py
+```
 
-Built by [Logarithm Labs](https://github.com/Logarithm-Labs).
+Подготовленный набор данных сохраняется в:
+
+```text
+data/eth_usdc_prepared.csv
+```
+
+### 5. Запуск тестирования
+
+Запустите скрипты базовой стратегии и Adaptive, находящиеся в проекте.
+
+Для формирования сравнительных результатов:
+
+```powershell
+python run_benchmark_comparison.py
+```
+
+Названия скриптов и необходимые аргументы должны соответствовать фактической версии репозитория.
+
+## Используемые метрики
+
+Для оценки стратегий применяются:
+
+- **Net PnL** — абсолютное изменение стоимости портфеля.
+- **Total Return** — совокупная доходность.
+- **Annualized Return** — расчётная годовая доходность.
+- **Sharpe Ratio** — показатель доходности с учётом волатильности.
+- **Maximum Drawdown** — максимальная просадка от предыдущего пика.
+- **Turnover** — объём торговых операций относительно капитала.
+- **Fees Paid** — учтённые расходы на комиссии и исполнение операций.
+
+## Ограничения исследования
+
+Текущая версия проекта имеет следующие ограничения:
+
+1. Основной эксперимент охватывает один месяц исторических данных.
+2. Почасовые данные не позволяют полностью воспроизвести внутрисуточное исполнение транзакций.
+3. Фактические расходы на газ и проскальзывание могут отличаться от модельных.
+4. Параметры Adaptive выбраны эвристически и не прошли полную оптимизацию.
+5. Независимое тестирование на out-of-sample выборке не проводилось.
+6. Отдельная пассивная LP-стратегия Uniswap V3 пока не реализована.
+
+Поэтому полученные результаты следует рассматривать как экспериментальную оценку, а не как доказательство универсального превосходства Adaptive.
+
+## Дальнейшее развитие
+
+Возможные направления дальнейшей работы:
+
+- расширение исторического периода тестирования;
+- проверка стратегий на различных рыночных режимах;
+- анализ чувствительности к параметрам диапазона;
+- более детальное моделирование исполнения транзакций и расходов на газ;
+- реализация отдельной пассивной LP-стратегии;
+- независимая out-of-sample проверка.
+
+## Источники
+
+1. Adams, H. et al. *Uniswap v3 Core*. 2021.  
+   https://uniswap.org/whitepaper-v3.pdf
+
+2. Uniswap V3 Documentation.  
+   https://docs.uniswap.org/
+
+3. The Graph Documentation.  
+   https://thegraph.com/docs/
+
+4. Binance Public Data.  
+   https://github.com/binance/binance-public-data
+
+5. Logarithm Labs — fractal-defi.  
+   https://github.com/Logarithm-Labs/fractal-defi
+
+---
+
+**Авторы:** Кушнаренко Богдан, Яна Курченко  
+**Проект:** Tau-Reset Liquidity Management  
+**Период исследования:** май 2025 года
